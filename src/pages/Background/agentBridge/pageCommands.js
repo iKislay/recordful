@@ -8,6 +8,7 @@ import { takeScreenshot } from "../screenshot/takeScreenshot";
 import { sendMessageEnsuringContentScript } from "../utils/executeScripts";
 import { armTab, getArmedTab } from "./armedTab";
 import { AgentBridgeError, AgentErrorCode } from "./errors";
+import { addMarker } from "./markers";
 
 // Must match Content/agentPage/index.js.
 const PAGE_MESSAGE = "recordful-agent-page";
@@ -224,20 +225,111 @@ const navigate = async ({ url, timeoutMs } = {}) => {
   };
 };
 
-const snapshot = async ({ scope } = {}) => {
+const snapshot = async ({ scope, includeHidden, query, role, within, changed } = {}) => {
   if (scope !== undefined && scope !== "page" && scope !== "viewport") {
     throw invalid('scope must be "page" or "viewport"');
   }
+  if (query !== undefined && (typeof query !== "string" || query.length > 200)) throw invalid("query must be a short string");
+  if (role !== undefined && (typeof role !== "string" || role.length > 40)) throw invalid("role must be a role name");
   const tab = await resolvePageTab();
   if (tab.status === "loading") await waitForLoad(tab.id, 5000);
-  const reply = await sendToPage(tab, "snapshot", { scope: scope || "page" });
+  const reply = await sendToPage(
+    tab,
+    "snapshot",
+    {
+      scope: scope || "page",
+      includeHidden: Boolean(includeHidden),
+      changed: Boolean(changed),
+      ...(query ? { query } : {}),
+      ...(role ? { role } : {}),
+      ...(within !== undefined ? { within: requireRef(within) } : {}),
+    },
+    { checkDoc: within !== undefined },
+  );
   snapshotDocByTab.set(tab.id, reply.docId);
   return { tabId: tab.id, ...reply.result };
 };
 
-const click = async ({ ref } = {}) => {
+const click = async ({ ref, x, y, force } = {}) => {
   const tab = await resolvePageTab();
-  return actThenSettle(tab, "click", { ref: requireRef(ref) }, { checkDoc: true });
+  if (ref === undefined) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw invalid("Give ref, or x and y.");
+    return actThenSettle(tab, "click", { x, y });
+  }
+  return actThenSettle(tab, "click", { ref: requireRef(ref), force: Boolean(force) }, { checkDoc: true });
+};
+
+const hover = async ({ ref } = {}) => {
+  const tab = await resolvePageTab();
+  return (await sendToPage(tab, "hover", { ref: requireRef(ref) }, { checkDoc: true })).result;
+};
+
+// ---- files: sent in pieces under the bridge's frame cap, then attached ----
+
+// Most bytes one set_files call may attach, as base64 kept in the worker.
+const MAX_FILES_BASE64 = 70 * 1024 * 1024;
+const pending = new Map();
+
+const filePart = async ({ id, data, last } = {}) => {
+  if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id)) throw invalid("id must be a short name");
+  if (typeof data !== "string") throw invalid("data must be base64");
+  const parts = pending.get(id) || [];
+  parts.push(data);
+  if (parts.reduce((sum, part) => sum + part.length, 0) > MAX_FILES_BASE64) {
+    pending.delete(id);
+    throw invalid("Those files are too big to attach (70 MB at most).");
+  }
+  pending.set(id, parts);
+  return { received: parts.length, ...(last ? { complete: true } : {}) };
+};
+
+const setFiles = async ({ ref, files, show } = {}) => {
+  if (!Array.isArray(files) || !files.length || files.length > 20) throw invalid("files must list 1 to 20 files");
+  const tab = await resolvePageTab();
+  const ready = files.map(({ id, name, type }) => {
+    const parts = pending.get(id);
+    if (!parts) throw invalid(`File ${name} was not sent first.`);
+    return { name: String(name).slice(0, 255), type: String(type || ""), data: parts.join("") };
+  });
+  try {
+    return (await sendToPage(tab, "setFiles", { ref: requireRef(ref), files: ready, show: show !== false }, { checkDoc: true })).result;
+  } finally {
+    for (const { id } of files) pending.delete(id);
+  }
+};
+
+// ---- handing a step to the person ----
+
+const AWAIT_POLL_MS = 500;
+
+const awaitUser = async ({ prompt, timeoutMs } = {}) => {
+  if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 300) throw invalid("prompt must say what to do, in 300 characters at most");
+  const timeout = optionalInt(timeoutMs, "timeoutMs", 5000, 600000, 300000);
+  const { recording } = await chrome.storage.local.get(["recording"]);
+  const markers = Boolean(recording);
+  const waitLabel = `waiting for user: ${prompt.slice(0, 120)}`;
+  if (markers) await addMarker({ label: waitLabel }).catch(() => {});
+  const startedAt = Date.now();
+  let first = true;
+  while (Date.now() - startedAt < timeout) {
+    const tab = await resolvePageTab().catch(() => null);
+    if (tab && tab.status !== "loading") {
+      // Shown again after a navigation; asked whether Done was pressed.
+      const shown = await sendToPage(tab, "awaitShow", { prompt, reset: first }).catch(() => null);
+      first = false;
+      const answer = shown?.result?.done ? shown : await sendToPage(tab, "awaitDone").catch(() => null);
+      if (answer?.result?.done) {
+        if (markers) await addMarker({ label: "user done" }).catch(() => {});
+        return {
+          done: true,
+          waitedMs: Date.now() - startedAt,
+          ...(markers ? { markers: [waitLabel, "user done"], hint: "cut_range with fromMarker and toMarker removes the wait, if it holds no action worth keeping." } : {}),
+        };
+      }
+    }
+    await sleep(AWAIT_POLL_MS);
+  }
+  throw new AgentBridgeError(AgentErrorCode.WaitTimeout, `The person didn't press Done within ${Math.round(timeout / 1000)} s.`);
 };
 
 const type = async ({ ref, text, clear, delayMs } = {}) => {
@@ -368,9 +460,18 @@ const encodeScreenshot = async (dataUrl) => {
 };
 
 // Chrome only captures the tab in front of a window that is not minimized.
+// A tab behind another is brought to the front for the capture and the tab
+// that was there put back, unless a recording is running (it would show).
 const showingTab = async () => {
   const tab = await resolvePageTab();
   const win = await chrome.windows.get(tab.windowId).catch(() => null);
+  const { recording } = await chrome.storage.local.get(["recording"]);
+  if (!tab.active && win && win.state !== "minimized" && !recording) {
+    const [front] = await chrome.tabs.query({ windowId: tab.windowId, active: true });
+    await chrome.tabs.update(tab.id, { active: true });
+    await sleep(250);
+    return { tab: { ...tab, active: true }, putBack: front?.id ?? null };
+  }
   if (!tab.active || !win || win.state === "minimized") {
     throw new AgentBridgeError(
       AgentErrorCode.TabNotActive,
@@ -378,14 +479,20 @@ const showingTab = async () => {
       { tab: describeTab(tab) },
     );
   }
-  return tab;
+  return { tab, putBack: null };
 };
 
+const putBack = (id) => (id ? chrome.tabs.update(id, { active: true }).catch(() => {}) : null);
+
 const screenshot = async () => {
-  const tab = await showingTab();
-  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 80 });
-  const image = await encodeScreenshot(dataUrl);
-  return { mimeType: "image/jpeg", ...image, ...describeTab(tab) };
+  const { tab, putBack: front } = await showingTab();
+  try {
+    const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 80 });
+    const image = await encodeScreenshot(dataUrl);
+    return { mimeType: "image/jpeg", ...image, ...describeTab(tab), ...(front ? { broughtToFront: true } : {}) };
+  } finally {
+    await putBack(front);
+  }
 };
 
 // A Recordful screenshot, as the popup takes it, opened in the screenshot
@@ -397,8 +504,8 @@ const takeShot = async ({ mode = "visible", look } = {}) => {
   if (look !== undefined && (typeof look !== "string" || look.length > 40)) {
     throw new AgentBridgeError(AgentErrorCode.InvalidParams, "look must be a short name");
   }
-  const tab = await showingTab();
-  const result = await takeScreenshot(mode, tab, look);
+  const { tab, putBack: front } = await showingTab();
+  const result = await takeScreenshot(mode, tab, look).finally(() => putBack(front));
   if (result?.ok) return { ok: true, openedIn: "screenshot editor" };
   if (result?.error === "restricted") {
     throw new AgentBridgeError(AgentErrorCode.TabNotRecordable, "Chrome doesn't let extensions capture this page.", { tab: describeTab(tab) });
@@ -418,5 +525,9 @@ export const pageCommands = {
   "page.scroll": { run: scroll, queue: "page" },
   "page.waitFor": { run: waitFor, queue: "page" },
   "page.screenshot": { run: screenshot, queue: "page" },
+  "page.hover": { run: hover, queue: "page" },
+  "page.filePart": { run: filePart, queue: "files" },
+  "page.setFiles": { run: setFiles, queue: "page" },
+  "page.awaitUser": { run: awaitUser, queue: "page" },
   "shot.take": { run: takeShot, queue: "page" },
 };
