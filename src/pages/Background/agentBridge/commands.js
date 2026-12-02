@@ -7,6 +7,7 @@ import { sendMessageRecord } from "../recording/sendMessageRecord.js";
 import { sendMessageEnsuringContentScript } from "../utils/executeScripts";
 import { getArmedTab } from "./armedTab";
 import { AgentBridgeError, AgentErrorCode } from "./errors";
+import { appCommands } from "./appCommands";
 import { pageCommands } from "./pageCommands";
 import { accountStatus, cloudAvailable, planOf, videoLinks } from "./cloud";
 import { LAST_RECORDING_KEY, videoCommands } from "./videoCommands";
@@ -124,6 +125,16 @@ const STATE_KEYS = [
   "recordingStartTime",
 ];
 
+// What each recording mode puts in the video, for agents deciding how to
+// frame a take.
+const WILL_CAPTURE = {
+  tab: "Only the page in this tab, without Chrome's tabs and address bar.",
+  region: "The area of this tab the user drew.",
+  screen:
+    "What the user picks in Chrome's share dialog: a whole screen or one window. For Chrome that includes its tabs, address bar and bookmarks; crop them off after with set_crop (snapshot gives window.toolbarHeight), or ask the user to pick Tab in Recordful's popup.",
+  camera: "Only the camera.",
+};
+
 const getStatus = async () => {
   const snap = await chrome.storage.local.get(STATE_KEYS);
   const manifest = chrome.runtime.getManifest();
@@ -132,6 +143,9 @@ const getStatus = async () => {
   return {
     state: recorderState(snap),
     recordingType: snap.recordingType || null,
+    willCapture: WILL_CAPTURE[snap.recordingType] ?? null,
+    recordingTypeFrom:
+      "The user's choice in Recordful's popup, kept between recordings. Only they can change it there; ask them to if another mode suits the video better.",
     recordingUiTabId: snap.recordingUiTabId ?? null,
     recordingStartTime: snap.recordingStartTime ?? null,
     activeTab: describeTab(await getCurrentTab()),
@@ -487,4 +501,5 @@ export const commands = {
   "recording.marker": { run: addMarker, queue: "marker" },
   ...pageCommands,
   ...videoCommands,
+  ...appCommands,
 };
