@@ -2234,6 +2234,14 @@
     "message": "Interrompi",
     "description": "Button on the on-page chip that ends the AI agent's session"
   },
+  "agentAwaitWaiting": {
+    "message": "L'agente IA ti sta aspettando",
+    "description": "On the note an AI agent shows when it hands a step to the person"
+  },
+  "agentAwaitDone": {
+    "message": "Fatto",
+    "description": "Button on that note: the person finished the step and hands control back to the agent"
+  },
   "interruptedTakeTitle": {
     "message": "La tua ultima registrazione è stata interrotta",
     "description": "Popup prompt title when a recording stopped unexpectedly (browser closed, crash)"

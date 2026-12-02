@@ -2237,6 +2237,14 @@
     "message": "Зупинити",
     "description": "Button on the on-page chip that ends the AI agent's session"
   },
+  "agentAwaitWaiting": {
+    "message": "ШІ-агент чекає на вас",
+    "description": "On the note an AI agent shows when it hands a step to the person"
+  },
+  "agentAwaitDone": {
+    "message": "Готово",
+    "description": "Button on that note: the person finished the step and hands control back to the agent"
+  },
   "interruptedTakeTitle": {
     "message": "Ваш останній запис перервався",
     "description": "Popup prompt title when a recording stopped unexpectedly (browser closed, crash)"

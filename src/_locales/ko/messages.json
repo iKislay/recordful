@@ -2239,6 +2239,14 @@
     "message": "중지",
     "description": "Button on the on-page chip that ends the AI agent's session"
   },
+  "agentAwaitWaiting": {
+    "message": "AI 에이전트가 기다리고 있어요",
+    "description": "On the note an AI agent shows when it hands a step to the person"
+  },
+  "agentAwaitDone": {
+    "message": "완료",
+    "description": "Button on that note: the person finished the step and hands control back to the agent"
+  },
   "interruptedTakeTitle": {
     "message": "마지막 녹화가 중단되었습니다",
     "description": "Popup prompt title when a recording stopped unexpectedly (browser closed, crash)"
