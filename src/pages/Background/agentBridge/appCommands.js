@@ -112,6 +112,8 @@ const makeVoiceLines = async ({ videoId, timeoutMs } = {}) => {
   const timeout = Math.min(Math.max(Number(timeoutMs) || 240000, 30000), 600000);
   const tab = await chrome.tabs.create({ url: `${BASE}/editor/${id}/edit?panel=voice&make=voice`, active: false });
   const started = Date.now();
+  // Left open when made lines aren't saved yet: closing it would drop sound already paid for.
+  let keepOpen = false;
   try {
     const finished = await pollTab(
       tab.id,
@@ -124,7 +126,9 @@ const makeVoiceLines = async ({ videoId, timeoutMs } = {}) => {
         if (engine !== "ready" || making === "true") return null;
         if (Number(waiting) > 0) return null;
         // Made: wait for the editor's save, which the page marks.
-        return document.documentElement.dataset.recordfulSaved ? { state: "done" } : null;
+        const marks = document.documentElement.dataset;
+        if (marks.recordfulSaved) return { state: "done" };
+        return marks.recordfulSaveFailed ? { state: "unsaved", error: document.querySelector("[data-editor] .text-destructive")?.textContent || null } : null;
       },
       timeout,
     );
@@ -134,12 +138,20 @@ const makeVoiceLines = async ({ videoId, timeoutMs } = {}) => {
     if (finished.state === "engine") {
       throw new AgentBridgeError(AgentErrorCode.Internal, finished.engine === "unsupported" ? "This browser can't make AI voices." : "The voices couldn't be downloaded. Try again.");
     }
+    if (finished.state === "unsaved") {
+      keepOpen = true;
+      await chrome.tabs.update(tab.id, { active: true }).catch(() => {});
+      throw new AgentBridgeError(
+        AgentErrorCode.Internal,
+        `The lines were made but their sound isn't saved yet${finished.error ? ` (${finished.error})` : ""}. The editor tab is left open and keeps trying: ask the user to leave it open until it saves, and check the cloud storage with get_storage.`,
+      );
+    }
     if (finished.state === "refused") {
       throw new AgentBridgeError(AgentErrorCode.Internal, `The editor didn't make the lines: ${finished.refused} (no-room: a line doesn't fit where it is; full: cloud storage is full; credits: not enough AI credits).`);
     }
     return { videoId: id, done: true, waitedMs: Date.now() - started };
   } finally {
-    await chrome.tabs.remove(tab.id).catch(() => {});
+    if (!keepOpen) await chrome.tabs.remove(tab.id).catch(() => {});
   }
 };
 
