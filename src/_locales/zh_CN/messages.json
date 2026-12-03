@@ -2238,6 +2238,14 @@
     "message": "停止",
     "description": "Button on the on-page chip that ends the AI agent's session"
   },
+  "agentAwaitWaiting": {
+    "message": "AI 智能体正在等你",
+    "description": "On the note an AI agent shows when it hands a step to the person"
+  },
+  "agentAwaitDone": {
+    "message": "完成",
+    "description": "Button on that note: the person finished the step and hands control back to the agent"
+  },
   "interruptedTakeTitle": {
     "message": "你上次的录制被中断了",
     "description": "Popup prompt title when a recording stopped unexpectedly (browser closed, crash)"

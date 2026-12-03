@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.15.0 (2026-12-03)
+
+AI agents drive pages more like a person and hand steps to you instead of stalling. A minor version, numbered to match the web changelog (4.15.0), which went ahead of the extension while the web shipped on its own. Works with recordful-mcp 2.3.0.
+
+### Features
+- **Hover**: `page.hover` and a click on a see-through control apply the page's own `:hover` rules (from its readable stylesheets, through `@media`, `@layer` and nesting) to the hovered element and its ancestors until the cursor leaves, so hover-only controls show in the video and can be clicked.
+- **Snapshot**: `includeHidden` lists see-through and hidden elements with why, and what covers covered ones; without it, `hiddenElements` counts them. `query`, `role`, `within` and `changed` narrow it; `window` gives the browser's size and `toolbarHeight`.
+- **Click**: `force`, `x`/`y`, and the element named as it was before the click (`nowReads` after). **Tab** follows the browser's order, see-through controls included, and reports what took focus.
+- **Files**: `page.filePart` + `page.setFiles` attach files to a file field (or drop them on a drop area) without the system picker; sent in pieces under the bridge's 1 MiB frame.
+- **Hand-offs**: `page.awaitUser` shows a note with a Done button (in 18 languages) and marks the wait while recording.
+- **Screenshots** of a tab behind another bring it to the front for a moment and put the other back (not while recording).
+- **recordful.app tabs**: `app.stills` reads pictures of a video as edited from its stills page in a background tab; `app.openEditor` opens the editor at a moment and panel; `app.makeVoiceLines` lets the editor make an agent's waiting voice lines and save them, leaving the tab open if their sound isn't saved.
+- `status.get` says what the recording mode will capture (`willCapture`) and where it is set.
+
+Checked in real Chrome with a development build through recordful-mcp: hover reveal, hover-only clicks, hover ending, force and point clicks, Tab, files, changed snapshots, the hand-off note, background screenshots, and against a local recordful.app: stills, the editor link and voice lines made and saved. Not checked: the production build in the Chrome Web Store, a recording's markers from `await_user` and `hold`.
+
 ## 4.10.1 (2026-11-26)
 
 4K is part of Pro, and signed-in users get their recording settings back. A patch: fixes and a plan change, no new features.

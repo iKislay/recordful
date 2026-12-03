@@ -2239,6 +2239,14 @@
     "message": "நிறுத்து",
     "description": "Button on the on-page chip that ends the AI agent's session"
   },
+  "agentAwaitWaiting": {
+    "message": "AI முகவர் உங்களுக்காகக் காத்திருக்கிறது",
+    "description": "On the note an AI agent shows when it hands a step to the person"
+  },
+  "agentAwaitDone": {
+    "message": "முடிந்தது",
+    "description": "Button on that note: the person finished the step and hands control back to the agent"
+  },
   "interruptedTakeTitle": {
     "message": "உங்கள் கடைசி பதிவு இடையில் நின்றுவிட்டது",
     "description": "Popup prompt title when a recording stopped unexpectedly (browser closed, crash)"

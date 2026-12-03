@@ -21,6 +21,7 @@ const OWN_UI_IDS = [
   "recordful-dev-hud-portal",
   CURSOR_HOST_ID,
   STOP_CHIP_HOST_ID,
+  "recordful-agent-await",
 ];
 const OWN_UI = OWN_UI_IDS.map((id) => `#${id}`).join(", ");
 export const isOwnUi = (el) => Boolean(el?.closest?.(OWN_UI));
@@ -254,6 +255,29 @@ export const isVisible = (el) => {
   return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) !== 0;
 };
 
+/**
+ * Why an element with a box isn't seen, or null if it is: see-through
+ * (often a control a page shows on hover) or visibility hidden.
+ */
+export const hiddenReason = (el) => {
+  const rect = boxOf(el);
+  if (rect.width < 1 || rect.height < 1) return "no size";
+  if (typeof el.checkVisibility !== "function") return null;
+  if (!el.checkVisibility({ checkVisibilityCSS: true })) return "visibility hidden";
+  if (!el.checkVisibility({ checkOpacity: true })) return "see-through, often shown on hover: click it (Recordful hovers it first) or hover its card";
+  return null;
+};
+
+/** Whether something else is on top of the element's middle, so a click there wouldn't reach it. */
+const coveredBy = (el, rect) => {
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return null;
+  const hit = deepElementFromPoint(x, y);
+  if (!hit || hit === el || el.contains(hit) || isOwnUi(hit) || hit.closest?.("label")?.control === el) return null;
+  return hit;
+};
+
 const inViewport = (rect) =>
   rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth;
 
@@ -330,14 +354,28 @@ const isContainer = (el, rect) =>
 const visibleLabelFor = (control) =>
   [...(control.labels || [])].find((label) => !isOwnUi(label) && isVisible(label)) || null;
 
-export const snapshot = ({ scope = "page" } = {}) => {
+// What each ref looked like at the last snapshot, for changed: true.
+let lastListed = new Map();
+
+const signature = (entry) => JSON.stringify({ ...entry, box: undefined, ref: undefined });
+
+/**
+ * The elements a person could use. `includeHidden` adds those on the page
+ * but not seen (see-through, hidden) and says what covers covered ones;
+ * `query`, `role` and `within` (a ref) narrow the list; `changed` lists only
+ * what is new or different since the last snapshot, and what went.
+ */
+export const snapshot = ({ scope = "page", includeHidden = false, query, role: onlyRole, within, changed = false } = {}) => {
   const budget = { left: MAX_WALK, exhausted: false };
   const elements = [];
   const seen = new Set();
   let skipped = 0;
+  let hiddenCount = 0;
   const cursorCache = new Map();
+  const wanted = query ? String(query).toLowerCase() : null;
+  const start = within ? resolveRef(within) : document.documentElement;
 
-  for (const el of walk(document.documentElement, budget)) {
+  for (const el of walk(start, budget)) {
     const isHeading = el.matches(HEADING);
     let target = el;
     let role;
@@ -348,10 +386,16 @@ export const snapshot = ({ scope = "page" } = {}) => {
     } else {
       continue;
     }
+    let hidden = null;
     if (!isVisible(el)) {
       const label = (role === "checkbox" || role === "radio") && visibleLabelFor(el);
-      if (!label) continue;
-      target = label;
+      if (label) target = label;
+      else {
+        hidden = hiddenReason(el);
+        if (!hidden || hidden === "no size") continue;
+        hiddenCount++;
+        if (!includeHidden) continue;
+      }
     }
     if (seen.has(target)) continue;
     const rect = boxOf(target);
@@ -373,8 +417,21 @@ export const snapshot = ({ scope = "page" } = {}) => {
       box: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
     };
     if (!visibleNow) entry.offscreen = true;
+    if (hidden) entry.hidden = hidden;
+    if (includeHidden && visibleNow && !hidden) {
+      const cover = coveredBy(target, rect);
+      if (cover) entry.coveredBy = describe(cover.closest?.("a[href], button, [role], label, input, select, textarea, dialog") || cover);
+    }
+    if (onlyRole && entry.role !== onlyRole) continue;
+    if (wanted && !`${entry.name} ${entry.role} ${entry.value ?? ""}`.toLowerCase().includes(wanted)) continue;
     elements.push(entry);
   }
+
+  // Against the last snapshot: what is new or changed, and which refs went.
+  const now = new Map(elements.map((entry) => [entry.ref, signature(entry)]));
+  const shown = changed ? elements.filter((entry) => lastListed.get(entry.ref) !== now.get(entry.ref)) : elements;
+  const removed = changed ? [...lastListed.keys()].filter((ref) => !now.has(ref)) : [];
+  if (!query && !onlyRole && !within && scope === "page") lastListed = now;
 
   const scroller = document.scrollingElement || document.documentElement;
   const focused = deepActiveElement();
@@ -389,7 +446,27 @@ export const snapshot = ({ scope = "page" } = {}) => {
     },
     boxFormat: "[x, y, width, height] in CSS pixels from the viewport's top-left",
     focused: focused && focused !== document.body && !isOwnUi(focused) ? refFor(focused) : null,
-    elements,
+    // The browser window around the page, for cropping its toolbar out of a
+    // window or screen recording (toolbarHeight: tabs and address bar, roughly).
+    window: {
+      outerWidth: window.outerWidth,
+      outerHeight: window.outerHeight,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      toolbarHeight: Math.max(0, window.outerHeight - window.innerHeight),
+      screenX: window.screenX,
+      screenY: window.screenY,
+      screen: { width: window.screen.width, height: window.screen.height },
+      devicePixelRatio: window.devicePixelRatio,
+    },
+    elements: shown,
+    ...(changed ? { changedOnly: true, removed } : {}),
+    ...(hiddenCount && !includeHidden
+      ? {
+          hiddenElements: hiddenCount,
+          hiddenHint: "Some controls are on the page but not seen (see-through until hovered, or hidden). snapshot with includeHidden: true lists them.",
+        }
+      : {}),
     ...(skipped ? { truncated: skipped, hint: 'More elements than fit; use scope "viewport" after scrolling.' } : {}),
     ...(budget.exhausted ? { walkTruncated: true } : {}),
     ...(document.querySelector("iframe") ? { note: "Content inside iframes isn't listed." } : {}),

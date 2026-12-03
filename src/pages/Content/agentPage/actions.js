@@ -2,12 +2,15 @@
 // move the cursor there, press, type a key at a time. Synthetic events don't
 // trigger a browser's default actions for keys, so press() performs the
 // usual effect itself (submit on Enter, focus on Tab, and so on).
-import { jitter, moveTo, pressAt, sleep } from "./cursor";
+import { jitter, moveTo, pressAt, ripple, sleep } from "./cursor";
+import { clearHover, holdsHover, revealHover } from "./hover";
+import { awaitDone, showAwait } from "./awaitUser";
 import {
   boxOf,
   deepActiveElement,
   deepElementFromPoint,
   describe,
+  hiddenReason,
   inputType,
   isOwnUi,
   isTextField,
@@ -113,33 +116,155 @@ const focusFor = (hit) => () => {
   else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
 };
 
-const clickElement = async (el) => {
+// Long enough for a hover's fade-in to show in the video.
+const HOVER_SETTLE_MS = 250;
+
+const clickElement = async (el, { force = false } = {}) => {
   if (!isVisible(el)) {
-    throw pageError(PageErrorCode.ElementNotInteractable, "The element is hidden.", describe(el));
+    // A control a page shows on hover: hover it first, as a person would.
+    if (boxOf(el).width >= 1) {
+      revealHover(el);
+      await sleep(HOVER_SETTLE_MS);
+    }
+    if (!isVisible(el) && !force) {
+      throw pageError(
+        PageErrorCode.ElementNotInteractable,
+        `The element is hidden (${hiddenReason(el) || "not displayed"}). Hover what shows it, or pass force: true to click it anyway.`,
+        describe(el),
+      );
+    }
   }
   if (isDisabled(el)) {
     throw pageError(PageErrorCode.ElementNotInteractable, "The element is disabled.", describe(el));
   }
   await bringIntoView(el);
   // Aim, travel, then re-check the target: the page may have shifted while
-  // the cursor was on its way.
-  let point = clickPoint(el);
+  // the cursor was on its way. Forced, a covered element is clicked anyway.
+  const aim = () => {
+    try {
+      return clickPoint(el);
+    } catch (err) {
+      if (!force || err.code !== PageErrorCode.ElementObscured) throw err;
+      const rect = boxOf(el);
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, hit: el };
+    }
+  };
+  let point = aim();
   await moveTo(point.x, point.y);
   await sleep(jitter(110, 40));
-  point = clickPoint(el);
+  point = aim();
   const allowed = await pressAt(point.hit, point.x, point.y, { focus: focusFor(point.hit) });
   return { point, allowed };
 };
 
-const click = async ({ ref }) => {
+const click = async ({ ref, x, y, force }) => {
+  if (ref === undefined) return clickAt(x, y);
   const el = resolveRef(ref);
-  const { point, allowed } = await clickElement(el);
+  // Named as it was clicked: a button may read "Creating…" a moment later.
+  const before = describe(el);
+  const { point, allowed } = await clickElement(el, { force });
   await sleep(120);
+  const after = el.isConnected ? describe(el).name : null;
   return {
-    clicked: describe(el),
+    clicked: before,
     at: { x: Math.round(point.x), y: Math.round(point.y) },
+    ...(after !== null && after !== before.name ? { nowReads: after } : {}),
     ...(allowed ? {} : { note: "The page cancelled the click's default action." }),
   };
+};
+
+// A click at a point of the viewport, in CSS pixels: whatever is there.
+const clickAt = async (x, y) => {
+  if (!(x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight)) {
+    throw pageError(PageErrorCode.InvalidParams, `x, y must be inside the viewport (${window.innerWidth} by ${window.innerHeight}).`);
+  }
+  await moveTo(x, y);
+  await sleep(jitter(110, 40));
+  const hit = deepElementFromPoint(x, y);
+  if (!hit || isOwnUi(hit)) throw pageError(PageErrorCode.ElementNotInteractable, "Nothing of the page is at that point.");
+  const target = hit.closest?.("a[href], button, [role], label, input, select, textarea, summary") || hit;
+  const before = describe(target);
+  const allowed = await pressAt(hit, x, y, { focus: focusFor(hit) });
+  await sleep(120);
+  return {
+    clicked: before,
+    at: { x: Math.round(x), y: Math.round(y) },
+    ...(allowed ? {} : { note: "The page cancelled the click's default action." }),
+  };
+};
+
+// ---- hover -----------------------------------------------------------------
+
+const hover = async ({ ref }) => {
+  const el = resolveRef(ref);
+  await bringIntoView(el);
+  const rect = boxOf(el);
+  const x = Math.max(0, Math.min(window.innerWidth - 1, rect.left + rect.width / 2));
+  const y = Math.max(0, Math.min(window.innerHeight - 1, rect.top + rect.height / 2));
+  // What inside it was not seen before, to say what the hover showed.
+  const inside = [...el.querySelectorAll("a[href], button, input, select, textarea, [role], [tabindex]")];
+  const unseen = inside.filter((each) => !isVisible(each));
+  await moveTo(x, y);
+  const changed = revealHover(el);
+  await sleep(HOVER_SETTLE_MS);
+  const shown = unseen.filter((each) => isVisible(each)).map(describe);
+  return {
+    hovered: describe(el),
+    at: { x: Math.round(x), y: Math.round(y) },
+    ...(shown.length ? { revealed: shown } : {}),
+    ...(changed ? {} : { note: "The page has no hover styles for it that Recordful can read; its hover handlers still ran." }),
+  };
+};
+
+// ---- files -----------------------------------------------------------------
+
+const base64Bytes = (data) => {
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+};
+
+// Attaches files to a file field (or drops them on a drop area) without
+// the system's file picker, which no script can drive. With show, the
+// cursor goes to it and clicks first, so the video shows a choice made.
+const setFiles = async ({ ref, files, show = true }) => {
+  const el = resolveRef(ref);
+  const input =
+    el.matches?.("input[type=file]")
+      ? el
+      : el.control?.matches?.("input[type=file]")
+        ? el.control
+        : el.querySelector?.("input[type=file]") ||
+          el.closest?.("label")?.control ||
+          el.parentElement?.querySelector?.("input[type=file]") ||
+          null;
+  const made = new DataTransfer();
+  for (const file of files) made.items.add(new File([base64Bytes(file.data)], file.name, { type: file.type || "" }));
+  if (show && boxOf(el).width >= 1) {
+    await bringIntoView(el);
+    const rect = boxOf(el);
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    await moveTo(x, y);
+    await sleep(jitter(110, 40));
+    ripple(x, y);
+    await sleep(400);
+  }
+  if (input) {
+    if (!input.multiple && files.length > 1) {
+      throw pageError(PageErrorCode.InvalidParams, "That field takes one file.", describe(input));
+    }
+    input.files = made.files;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return { attached: files.map((file) => file.name), to: describe(input) };
+  }
+  // No file field: a drop area takes them as a drop.
+  const rect = boxOf(el);
+  const at = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, bubbles: true, cancelable: true, composed: true };
+  for (const type of ["dragenter", "dragover", "drop"]) el.dispatchEvent(new DragEvent(type, { ...at, dataTransfer: made }));
+  return { dropped: files.map((file) => file.name), on: describe(el), note: "No file field there, so the files were dropped on it." };
 };
 
 // ---- typing ----------------------------------------------------------------
@@ -363,7 +488,9 @@ const parseKey = (combo) => {
 
 const tabbables = () =>
   [...document.querySelectorAll(FOCUSABLE)]
-    .filter((el) => el.tabIndex >= 0 && !isDisabled(el) && !isOwnUi(el) && isVisible(el))
+    // The browser's own order: see-through elements (shown on hover) can
+    // still take focus; hidden and sizeless ones can't.
+    .filter((el) => el.tabIndex >= 0 && !isDisabled(el) && !isOwnUi(el) && !["visibility hidden", "no size"].includes(hiddenReason(el)) && (isVisible(el) || hiddenReason(el)))
     .map((el, index) => ({ el, index }))
     .sort((a, b) => {
       // Positive tabindex first, in order, then everything else in document order.
@@ -423,7 +550,9 @@ const defaultKeyAction = (target, key, mods) => {
       return "scrolled";
     case "Tab": {
       const next = moveFocus(Boolean(mods.Shift));
-      return next ? `focused ${refFor(next)}` : null;
+      // Focus shows what hover would on many pages.
+      if (next) revealHover(next);
+      return next ? `focused ${refFor(next)} (${describe(next).role} "${describe(next).name}")` : null;
     }
     case "Backspace":
     case "Delete":
@@ -473,10 +602,12 @@ const press = async ({ key: combo }) => {
   await sleep(jitter(70, 20));
   keyEvent(target, "keyup", key, mods);
   await sleep(100);
+  const now = deepActiveElement();
   return {
     pressed: combo,
     target: target === document.body ? { role: "document" } : describe(target),
     effect: allowed ? effect : "prevented by the page",
+    ...(now && now !== target && now !== document.body && !isOwnUi(now) ? { focused: describe(now) } : {}),
   };
 };
 
@@ -545,12 +676,32 @@ const check = ({ text, ref, state }) => {
   return { satisfied: state === "hidden" ? !present : present };
 };
 
+// The cursor leaving what is hovered ends the hover.
+const leaveHoverFor = (params) => {
+  let el = null;
+  try {
+    el = params.ref ? resolveRef(params.ref) : null;
+  } catch {
+    return;
+  }
+  if (!holdsHover(el)) clearHover();
+};
+
 export const performAction = async (action, params, cursorPos) => {
+  if (["click", "type", "hover", "setFiles", "scroll"].includes(action)) leaveHoverFor(params);
   switch (action) {
     case "snapshot":
       return snapshot(params);
     case "click":
       return click(params);
+    case "hover":
+      return hover(params);
+    case "setFiles":
+      return setFiles(params);
+    case "awaitShow":
+      return showAwait(params);
+    case "awaitDone":
+      return awaitDone();
     case "type":
       return type(params);
     case "press":
