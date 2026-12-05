@@ -91,6 +91,7 @@ import {
   diagEvent,
 } from "../../utils/diagnosticLog";
 import { supportContextQuery } from "../../utils/buildSupportContext";
+import { placeByPage, windowNumbersAddUp } from "./windowPlace";
 
 const API_BASE = process.env.RECORDFUL_API_BASE_URL;
 const APP_BASE = process.env.RECORDFUL_APP_BASE;
@@ -2330,6 +2331,30 @@ export const setupHandlers = () => {
 
     // The picture's bounds on the screen.
     let picture;
+    if (
+      surface === "window" &&
+      !windowNumbersAddUp({
+        pageLeft,
+        pageTop,
+        windowLeft,
+        windowTop,
+        outerWidth,
+        outerHeight,
+        width,
+        height,
+        zoom,
+      })
+    ) {
+      const { recordedStreamDimensions: size } = await chrome.storage.local.get(
+        "recordedStreamDimensions",
+      );
+      const aspect = size?.width / size?.height;
+      if (!Number.isFinite(aspect)) return null;
+      return (x, y) => {
+        const { fx, fy } = placeByPage(x, y, { width, height, aspect });
+        return { x: fx * size.width, y: fy * size.height, fx, fy };
+      };
+    }
     if (surface === "window") {
       // A recorded window is what Windows shows of it: its bounds less the
       // resize border it draws invisibly at the sides and the bottom (none
