@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ रिकॉर्डिंग शुरू, रोक और बंद कर सकेगा, और अपने खोले गए टैब में और उस टैब में क्लिक और टाइप कर सकेगा जो आप उसे Recordful आइकन से सौंपते हैं। केवल तभी अनुमति दें जब $APP$ आपको यह कोड दिखाए:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ रिकॉर्डिंग शुरू, रोक और बंद कर सकेगा, और अपने खोले गए टैब में और उस टैब में क्लिक और टाइप कर सकेगा जो आप उसे Recordful आइकन से सौंपते हैं। अनुमति देने के लिए, $APP$ जो कोड दिखा रहा है उसे टाइप करें:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "$APP$ का कोड",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "यह सही कोड नहीं है। देखें कि आपका AI ऐप क्या दिखा रहा है और फिर से कोशिश करें।",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "अनुमति दें",

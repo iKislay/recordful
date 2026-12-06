@@ -2039,15 +2039,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ will be able to start, pause and stop recordings, and to click and type in tabs it opens and in the tab you hand it with the Recordful icon. Allow only if $APP$ shows you this code:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ will be able to start, pause and stop recordings, and to click and type in tabs it opens and in the tab you hand it with the Recordful icon. To allow it, type the code $APP$ shows you:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "Code from $APP$",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "That isn't the code. Check what your AI app shows and try again.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "Allow",

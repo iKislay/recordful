@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ kayıtları başlatabilecek, duraklatabilecek ve durdurabilecek; açtığı sekmelerde ve Recordful simgesiyle ona verdiğiniz sekmede tıklayıp yazabilecek. Yalnızca $APP$ size bu kodu gösteriyorsa izin verin:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ kayıtları başlatabilecek, duraklatabilecek ve durdurabilecek; açtığı sekmelerde ve Recordful simgesiyle ona verdiğiniz sekmede tıklayıp yazabilecek. İzin vermek için $APP$'in gösterdiği kodu yazın:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "$APP$ kodu",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "Bu kod doğru değil. Yapay zekâ uygulamanızın gösterdiği koda bakıp tekrar deneyin.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "İzin ver",

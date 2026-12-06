@@ -1,6 +1,7 @@
 // The AI agents page: the on/off switch, connection status, setup command and
 // paired apps. Opened with ?pair=1 it is the small window that asks the user
-// to approve an AI app, showing the code the app also shows in chat.
+// to approve an AI app by typing the code the app shows in chat (the worker
+// checks it; this window never knows it).
 // Talks to the worker only through storage (see agentBridge/storageKeys.js).
 import {
   ENABLED_KEY,
@@ -28,42 +29,59 @@ const showPair = async () => {
   view.hidden = false;
   document.title = t("agentsPageTitle");
 
+  const input = $("pair-input");
   let pending = null;
   const expire = () => {
     pending = null;
     $("allow").hidden = true;
     $("deny").hidden = true;
-    $("pair-code").hidden = true;
+    input.hidden = true;
+    $("pair-wrong").hidden = true;
     $("pair-expired").hidden = false;
   };
   const show = (p) => {
+    const wrongAgain = pending?.at === p.at && p.wrong > (pending.wrong ?? 0);
     pending = p;
     $("pair-title").textContent = t("agentsPairTitle", [p.app]);
-    $("pair-body").textContent = t("agentsPairBody", [p.app]);
-    $("pair-code").textContent = p.code;
+    $("pair-body").textContent = t("agentsPairTypeBody", [p.app]);
+    input.setAttribute("aria-label", t("agentsPairCodeLabel", [p.app]));
     document.title = t("agentsPairTitle", [p.app]);
-    $("allow").focus();
+    $("pair-wrong").hidden = !wrongAgain;
+    if (wrongAgain) input.value = "";
+    $("allow").disabled = !/^d{4}$/.test(input.value);
+    input.focus();
   };
   const decide = async (allow) => {
     if (!pending) return;
-    await chrome.storage.session.set({ [PAIR_DECISION_KEY]: { code: pending.code, allow } });
-    window.close();
+    if (allow && !/^d{4}$/.test(input.value)) return;
+    await chrome.storage.session.set({
+      [PAIR_DECISION_KEY]: { at: pending.at, allow, ...(allow ? { typed: input.value } : {}) },
+    });
+    // Deny closes here; on Allow the worker closes the window once the code is right.
+    if (!allow) window.close();
   };
 
-  $("allow").addEventListener("click", () => decide(true));
+  input.addEventListener("input", () => {
+    input.value = input.value.replace(/D/g, "").slice(0, 4);
+    $("allow").disabled = input.value.length !== 4;
+  });
+  $("pair-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    decide(true);
+  });
   $("deny").addEventListener("click", () => decide(false));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") decide(false);
   });
 
   const { [PAIR_PENDING_KEY]: initial } = await chrome.storage.session.get([PAIR_PENDING_KEY]);
-  if (initial?.code) show(initial);
+  if (initial?.at) show(initial);
   else expire();
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "session" || !changes[PAIR_PENDING_KEY]) return;
     const next = changes[PAIR_PENDING_KEY].newValue;
-    if (next?.code) show(next);
+    if (next?.at) show(next);
     else expire();
   });
 };
