@@ -29,6 +29,7 @@ const showPair = async () => {
   view.hidden = false;
   document.title = t("agentsPageTitle");
 
+  const FOUR_DIGITS = /^\d{4}$/;
   const input = $("pair-input");
   let pending = null;
   const expire = () => {
@@ -48,12 +49,12 @@ const showPair = async () => {
     document.title = t("agentsPairTitle", [p.app]);
     $("pair-wrong").hidden = !wrongAgain;
     if (wrongAgain) input.value = "";
-    $("allow").disabled = !/^d{4}$/.test(input.value);
+    $("allow").disabled = !FOUR_DIGITS.test(input.value);
     input.focus();
   };
   const decide = async (allow) => {
     if (!pending) return;
-    if (allow && !/^d{4}$/.test(input.value)) return;
+    if (allow && !FOUR_DIGITS.test(input.value)) return;
     await chrome.storage.session.set({
       [PAIR_DECISION_KEY]: { at: pending.at, allow, ...(allow ? { typed: input.value } : {}) },
     });
@@ -62,8 +63,8 @@ const showPair = async () => {
   };
 
   input.addEventListener("input", () => {
-    input.value = input.value.replace(/D/g, "").slice(0, 4);
-    $("allow").disabled = input.value.length !== 4;
+    input.value = input.value.replace(/\D/g, "").slice(0, 4);
+    $("allow").disabled = !FOUR_DIGITS.test(input.value);
   });
   $("pair-form").addEventListener("submit", (e) => {
     e.preventDefault();
