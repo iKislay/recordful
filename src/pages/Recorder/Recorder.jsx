@@ -4067,9 +4067,18 @@ const Recorder = () => {
     // by it. Not saying so left every point measured from the page alone, a
     // toolbar's height above where it was on a screen or window recording.
     if (data.recordingType !== "camera") {
-      const surface =
-        helperVideoStream.current.getVideoTracks()[0].getSettings()
-          .displaySurface;
+      const settings = helperVideoStream.current
+        .getVideoTracks()[0]
+        .getSettings();
+      const surface = settings.displaySurface;
+      // The picture's shape places clicks when the browser's window numbers
+      // can't be trusted (Brave), as the cloud recorder already stores it.
+      chrome.storage.local.set({
+        recordedStreamDimensions: {
+          width: settings.width,
+          height: settings.height,
+        },
+      });
       debug("Display surface", surface);
       void setCapturedSurface(
         resolveCaptureSurface(surface, { isTab: isTab.current }),
