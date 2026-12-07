@@ -71,10 +71,21 @@ const isRecordableUrl = (url) => {
   );
 };
 
+// An explicit tabId must be the tab handed to Recordful (or opened by the
+// agent) or the one being recorded: any other id would let an agent read
+// other tabs' addresses or bring them in front of a screen recording.
 const resolveTab = async (tabId) => {
   if (tabId !== undefined && tabId !== null) {
     if (!Number.isInteger(tabId)) {
       throw new AgentBridgeError(AgentErrorCode.InvalidParams, "tabId must be an integer");
+    }
+    const armed = await getArmedTab();
+    const { recordingUiTabId } = await chrome.storage.local.get(["recordingUiTabId"]);
+    if (tabId !== armed?.tabId && tabId !== recordingUiTabId) {
+      throw new AgentBridgeError(
+        AgentErrorCode.NotArmed,
+        "Recordful only acts on the tab handed to it (or one it opened for you) and the tab being recorded. Leave tabId out, or ask the user to click the Recordful icon on that tab.",
+      );
     }
     try {
       return await chrome.tabs.get(tabId);
@@ -148,7 +159,9 @@ const getStatus = async () => {
       "The user's choice in Recordful's popup, kept between recordings. Only they can change it there; ask them to if another mode suits the video better.",
     recordingUiTabId: snap.recordingUiTabId ?? null,
     recordingStartTime: snap.recordingStartTime ?? null,
-    activeTab: describeTab(await getCurrentTab()),
+    // Which tab is in front, not what is in it: page tools only reveal the
+    // tab handed over (agent.armedTab).
+    activeTab: await getCurrentTab().then((tab) => (tab ? { id: tab.id, windowId: tab.windowId } : null)),
     permissions: await grantedPermissions(),
     extension: { id: chrome.runtime.id, version: manifest.version },
     editor: process.env.RECORDFUL_EDITOR,
@@ -468,7 +481,15 @@ const probeCapture = async ({ tabId } = {}) => {
       "Probing would interfere with the running recording",
     );
   }
-  const tab = await resolveTab(tabId);
+  // Only the handed-over tab, never whichever is in front.
+  const target = tabId ?? (await getArmedTab())?.tabId;
+  if (target === undefined || target === null) {
+    throw new AgentBridgeError(
+      AgentErrorCode.NotArmed,
+      "No tab has been handed to Recordful. Ask the user to click the Recordful icon on the tab to probe, or call navigate(url) first.",
+    );
+  }
+  const tab = await resolveTab(target);
   const tabCapture = await new Promise((resolve) => {
     try {
       chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id }, (streamId) => {

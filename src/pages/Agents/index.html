@@ -98,6 +98,7 @@
       }
       button:hover { border-color: var(--muted); }
       button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+      button:disabled { opacity: 0.5; cursor: default; }
       button.small { padding: 4px 10px; font-size: 13px; }
       a { color: var(--accent); }
 
@@ -108,10 +109,14 @@
       /* pairing window */
       body.pair { padding: 28px 20px; }
       .pair-code {
+        display: block; width: 100%;
         font-family: Satoshi-Bold, ui-monospace, monospace; font-size: 44px; letter-spacing: 0.3em;
         text-align: center; background: var(--accent-soft); color: var(--accent); border-radius: 14px;
-        padding: 14px 0 14px 0.3em; margin: 20px 0;
+        border: 2px solid transparent; padding: 14px 0 14px 0.3em; margin: 20px 0 8px;
       }
+      .pair-code:focus { outline: none; border-color: var(--accent); }
+      .pair-code::placeholder { color: var(--accent); opacity: 0.35; }
+      .pair-wrong { color: var(--warn); margin: 0 0 8px; }
       .actions { display: flex; gap: 10px; margin-top: 8px; }
       .actions button { flex: 1; padding: 11px 14px; }
       [hidden] { display: none !important; }
@@ -147,11 +152,14 @@
     <main id="pair" hidden>
       <h1 id="pair-title"></h1>
       <p class="intro muted" id="pair-body"></p>
-      <div class="pair-code" id="pair-code" aria-live="polite"></div>
-      <div class="actions">
-        <button type="button" id="deny" data-i18n="agentsPairDeny"></button>
-        <button type="button" class="primary" id="allow" data-i18n="agentsPairAllow"></button>
-      </div>
+      <form id="pair-form">
+        <input class="pair-code" id="pair-input" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="····" />
+        <p class="pair-wrong" id="pair-wrong" data-i18n="agentsPairWrongCode" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" id="deny" data-i18n="agentsPairDeny"></button>
+          <button type="submit" class="primary" id="allow" data-i18n="agentsPairAllow" disabled></button>
+        </div>
+      </form>
       <p class="muted" id="pair-expired" data-i18n="agentsPairExpired" hidden></p>
     </main>
   </body>

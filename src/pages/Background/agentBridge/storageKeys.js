@@ -8,7 +8,7 @@ export const ENABLED_KEY = "agentBridgeEnabled";
 export const PAIRINGS_KEY = "agentBridgePairings";
 // session: { state: "off" | "idle" | "connecting" | "pairing" | "connected", app, at }
 export const STATUS_KEY = "agentBridgeStatus";
-// session: the pairing the window is asking about: { app, code, serverId, at }.
+// session: the pairing the window is asking about: { app, serverId, at, wrong } (never the code).
 export const PAIR_PENDING_KEY = "agentBridgePairPending";
-// session: written by the window: { code, allow }.
+// session: written by the window: { at, allow, typed }.
 export const PAIR_DECISION_KEY = "agentBridgePairDecision";
