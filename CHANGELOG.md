@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.15.1 (2026-12-07)
+
+Security fixes for AI agents, from an audit of the bridge. Works with every recordful-mcp; 2.3.1 tells the user to type the code.
+
+### Fixes
+- **Pairing**: the window asks you to type the 4-digit code your AI app shows instead of showing it next to Allow, so a program on the computer can't be approved by a quick click. Three wrong codes decline. In 18 languages.
+- **Tabs**: page tools given a tab number act only on the tab you handed over or the one being recorded, a probe never falls back to the focused tab, and `status.get` gives the active tab's numbers without its address or title.
+
+Checked in real Chrome with a development build against a local bridge: typed code accepted, wrong codes declined, other tabs refused. Not checked: the production build in the Chrome Web Store.
+
 ## 4.15.0 (2026-12-03)
 
 AI agents drive pages more like a person and hand steps to you instead of stalling. A minor version, numbered to match the web changelog (4.15.0), which went ahead of the extension while the web shipped on its own. Works with recordful-mcp 2.3.0.
