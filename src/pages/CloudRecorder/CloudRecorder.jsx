@@ -49,6 +49,7 @@ import {
 } from "./recorderStorage/chooseChunksStore";
 import { destroySessionDir } from "./recorderStorage/opfsKvStore";
 import { createTrackStallState, sweepTrackStalls } from "./trackStallSweep";
+import { uploadStallIdleMs, UPLOAD_RECOVERY_MS } from "./uploadStallGate";
 import {
   chooseTrackEncoder,
   resetEncoderProbeCache,
@@ -422,7 +423,6 @@ const CloudRecorder = () => {
   const lastUploadProgress = useRef({
     screen: 0,
     camera: 0,
-    ts: 0,
     lastPersistAt: 0,
   });
   const stallNotified = useRef(false);
@@ -3195,13 +3195,12 @@ const CloudRecorder = () => {
       const screenOffset = screenUploader.current?.offset || 0;
       const cameraOffset = cameraUploader.current?.offset || 0;
       sweepStalledTracks(now);
-      const { screen, camera, ts } = lastUploadProgress.current;
+      const { screen, camera } = lastUploadProgress.current;
 
       if (screenOffset !== screen || cameraOffset !== camera) {
         lastUploadProgress.current = {
           screen: screenOffset,
           camera: cameraOffset,
-          ts: now,
           lastPersistAt: lastUploadProgress.current.lastPersistAt || 0,
         };
         stallNotified.current = false;
@@ -3210,27 +3209,25 @@ const CloudRecorder = () => {
         return;
       }
 
-      if (
-        hasChunks.current &&
-        ts &&
-        now - ts > 30000 &&
-        !stallNotified.current
-      ) {
-        stallNotified.current = true;
-        chrome.runtime.sendMessage({
-          type: "upload-stalled",
-          offset: { screen: screenOffset, camera: cameraOffset },
-        });
-      } else if (
-        hasChunks.current &&
-        stallNotified.current &&
-        ts &&
-        now - ts > 45000
-      ) {
-        if (!recoveryExportedRef.current) {
-          recoveryExportedRef.current = true;
-          exportLocalRecovery("upload-stalled");
-        }
+      // Only a queued part that has stopped moving can be a stall. A fresh
+      // take, a paused track or a part still below PART_SIZE has nothing to
+      // send, and the old hasChunks gate raised the dialog on all of them.
+      // The uploader's own heartbeat already signals `upload-stalled` (through
+      // onStall) once a part outlives its stall threshold; this adds only the
+      // later grace that saves a recovery copy when a retried part still will
+      // not finish.
+      const idleMs = uploadStallIdleMs({
+        screen: screenUploader.current,
+        camera: cameraUploader.current,
+        now,
+      });
+      if (idleMs === null || idleMs <= UPLOAD_RECOVERY_MS) {
+        recoveryExportedRef.current = false;
+        return;
+      }
+      if (stallNotified.current && !recoveryExportedRef.current) {
+        recoveryExportedRef.current = true;
+        exportLocalRecovery("upload-stalled");
       }
     }, 5000);
   };
@@ -4327,7 +4324,6 @@ const CloudRecorder = () => {
             lastUploadProgress.current = {
               ...lastUploadProgress.current,
               screen: offset,
-              ts: now,
             };
             patchTrackState("screen", {
               lastUploadOffset: offset,
@@ -4393,7 +4389,6 @@ const CloudRecorder = () => {
             lastUploadProgress.current = {
               ...lastUploadProgress.current,
               camera: offset,
-              ts: now,
             };
             patchTrackState("camera", {
               lastUploadOffset: offset,
@@ -5782,7 +5777,6 @@ const CloudRecorder = () => {
     lastUploadProgress.current = {
       screen: screenUploader.current?.offset || 0,
       camera: cameraUploader.current?.offset || 0,
-      ts: Date.now(),
       lastPersistAt: Date.now(),
     };
     startChunkWatchdog();
