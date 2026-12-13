@@ -91,7 +91,11 @@ import {
   diagEvent,
 } from "../../utils/diagnosticLog";
 import { supportContextQuery } from "../../utils/buildSupportContext";
-import { placeByPage, windowNumbersAddUp } from "./windowPlace";
+import {
+  placeByPage,
+  resolvePlacementSurface,
+  windowNumbersAddUp,
+} from "./windowPlace";
 
 const API_BASE = process.env.RECORDFUL_API_BASE_URL;
 const APP_BASE = process.env.RECORDFUL_APP_BASE;
@@ -2329,22 +2333,58 @@ export const setupHandlers = () => {
     const pageTop = screenY - anchorY * zoom;
     const onScreen = (x, y) => [pageLeft + x * zoom, pageTop + y * zoom];
 
-    // The picture's bounds on the screen.
-    let picture;
-    if (
-      surface === "window" &&
-      !windowNumbersAddUp({
-        pageLeft,
-        pageTop,
-        windowLeft,
-        windowTop,
-        outerWidth,
-        outerHeight,
-        width,
-        height,
-        zoom,
-      })
-    ) {
+    // The monitor the page's corner is on, fetched once however many questions
+    // need it. Null when the corner is on no known monitor.
+    let displays = null;
+    const monitorOf = async () => {
+      if (!displays) displays = await chrome.system.display.getInfo();
+      return (
+        displays.find(
+          ({ bounds: b }) =>
+            pageLeft >= b.left &&
+            pageLeft < b.left + b.width &&
+            pageTop >= b.top &&
+            pageTop < b.top + b.height,
+        )?.bounds ?? null
+      );
+    };
+
+    // Whether the browser's window numbers can be trusted: Brave's
+    // fingerprinting protection makes up window.screenX and the event's
+    // screenX/screenY, so they agree with the page's place only by luck. When
+    // they can't, the surface label is left alone and a window is placed by the
+    // page (placeByPage) below.
+    const numbersTrustworthy = windowNumbersAddUp({
+      pageLeft,
+      pageTop,
+      windowLeft,
+      windowTop,
+      outerWidth,
+      outerHeight,
+      width,
+      height,
+      zoom,
+    });
+
+    // What was actually captured. An offscreen getDisplayMedia grab reports the
+    // whole screen the user picked as a "window"; a frame shaped like the
+    // monitor is placed as the monitor it is, so its clicks do not drift
+    // outwards from the window's corner.
+    let effectiveSurface = surface;
+    if (surface === "window" && numbersTrustworthy) {
+      const { recordedStreamDimensions: frame } =
+        await chrome.storage.local.get("recordedStreamDimensions");
+      effectiveSurface = resolvePlacementSurface({
+        surface,
+        frame,
+        monitor: await monitorOf(),
+        window: { width: outerWidth, height: outerHeight },
+      });
+    }
+
+    // Brave: the numbers lie, so a window is placed by the page and the
+    // picture's shape alone, where nothing better is known.
+    if (effectiveSurface === "window" && !numbersTrustworthy) {
       const { recordedStreamDimensions: size } = await chrome.storage.local.get(
         "recordedStreamDimensions",
       );
@@ -2355,7 +2395,10 @@ export const setupHandlers = () => {
         return { x: fx * size.width, y: fy * size.height, fx, fy };
       };
     }
-    if (surface === "window") {
+
+    // The picture's bounds on the screen.
+    let picture;
+    if (effectiveSurface === "window") {
       // A recorded window is what Windows shows of it: its bounds less the
       // resize border it draws invisibly at the sides and the bottom (none
       // on a maximized window or a Mac). The page spans the window, so the
@@ -2373,15 +2416,7 @@ export const setupHandlers = () => {
         height: outerHeight - border,
       };
     } else {
-      // The monitor the page's corner is on.
-      const displays = await chrome.system.display.getInfo();
-      picture = displays.find(
-        ({ bounds: b }) =>
-          pageLeft >= b.left &&
-          pageLeft < b.left + b.width &&
-          pageTop >= b.top &&
-          pageTop < b.top + b.height,
-      )?.bounds;
+      picture = await monitorOf();
       if (!picture) return null;
     }
     return (x, y) => {
