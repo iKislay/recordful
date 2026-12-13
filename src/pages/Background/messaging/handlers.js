@@ -92,7 +92,7 @@ import {
 } from "../../utils/diagnosticLog";
 import { supportContextQuery } from "../../utils/buildSupportContext";
 import {
-  placeByPage,
+  pageFromWindow,
   resolvePlacementSurface,
   windowNumbersAddUp,
 } from "./windowPlace";
@@ -2305,11 +2305,8 @@ export const setupHandlers = () => {
       height,
       screenX,
       screenY,
-      windowLeft,
-      windowTop,
-      outerWidth,
-      outerHeight,
     } = payload;
+    let { windowLeft, windowTop, outerWidth, outerHeight } = payload;
     const onPage = (x, y) => ({ x, y, fx: x / width, fy: y / height });
     if (region || isTab || !["monitor", "window"].includes(surface)) {
       return onPage;
@@ -2329,49 +2326,58 @@ export const setupHandlers = () => {
         ? await chrome.tabs.getZoom(sender.tab.id).catch(() => 1)
         : 1;
     // The page's top-left on the screen, from where the event was on both.
-    const pageLeft = screenX - anchorX * zoom;
-    const pageTop = screenY - anchorY * zoom;
+    let pageLeft = screenX - anchorX * zoom;
+    let pageTop = screenY - anchorY * zoom;
+    // Brave makes up every number above that a page can read; the browser's own
+    // bounds of the window are real there, so the page is placed from those.
+    const bounds = await chrome.windows
+      .get(sender.tab?.windowId ?? chrome.windows.WINDOW_ID_CURRENT)
+      .catch(() => null);
+    if (
+      bounds &&
+      !windowNumbersAddUp({
+        pageLeft,
+        pageTop,
+        windowLeft,
+        windowTop,
+        outerWidth,
+        outerHeight,
+        width,
+        height,
+        zoom,
+        realHeight: bounds.height,
+      })
+    ) {
+      ({
+        left: windowLeft,
+        top: windowTop,
+        width: outerWidth,
+        height: outerHeight,
+      } = bounds);
+      ({ pageLeft, pageTop } = pageFromWindow(bounds, { width, height, zoom }));
+    }
     const onScreen = (x, y) => [pageLeft + x * zoom, pageTop + y * zoom];
 
     // The monitor the page's corner is on, fetched once however many questions
-    // need it. Null when the corner is on no known monitor.
+    // need it. Null when the corner is on no known monitor. Looked up a little
+    // inside the page, as rounded bounds can put the corner a pixel outside.
     let displays = null;
     const monitorOf = async () => {
       if (!displays) displays = await chrome.system.display.getInfo();
       return (
         displays.find(
           ({ bounds: b }) =>
-            pageLeft >= b.left &&
-            pageLeft < b.left + b.width &&
-            pageTop >= b.top &&
-            pageTop < b.top + b.height,
+            pageLeft + 8 >= b.left &&
+            pageLeft + 8 < b.left + b.width &&
+            pageTop + 8 >= b.top &&
+            pageTop + 8 < b.top + b.height,
         )?.bounds ?? null
       );
     };
 
-    // Whether the browser's window numbers can be trusted: Brave's
-    // fingerprinting protection makes up window.screenX and the event's
-    // screenX/screenY, so they agree with the page's place only by luck. When
-    // they can't, the surface label is left alone and a window is placed by the
-    // page (placeByPage) below.
-    const numbersTrustworthy = windowNumbersAddUp({
-      pageLeft,
-      pageTop,
-      windowLeft,
-      windowTop,
-      outerWidth,
-      outerHeight,
-      width,
-      height,
-      zoom,
-    });
-
-    // What was actually captured. An offscreen getDisplayMedia grab reports the
-    // whole screen the user picked as a "window"; a frame shaped like the
-    // monitor is placed as the monitor it is, so its clicks do not drift
-    // outwards from the window's corner.
+    // A picture labelled a window but shaped like the monitor is the monitor.
     let effectiveSurface = surface;
-    if (surface === "window" && numbersTrustworthy) {
+    if (surface === "window") {
       const { recordedStreamDimensions: frame } =
         await chrome.storage.local.get("recordedStreamDimensions");
       effectiveSurface = resolvePlacementSurface({
@@ -2380,20 +2386,6 @@ export const setupHandlers = () => {
         monitor: await monitorOf(),
         window: { width: outerWidth, height: outerHeight },
       });
-    }
-
-    // Brave: the numbers lie, so a window is placed by the page and the
-    // picture's shape alone, where nothing better is known.
-    if (effectiveSurface === "window" && !numbersTrustworthy) {
-      const { recordedStreamDimensions: size } = await chrome.storage.local.get(
-        "recordedStreamDimensions",
-      );
-      const aspect = size?.width / size?.height;
-      if (!Number.isFinite(aspect)) return null;
-      return (x, y) => {
-        const { fx, fy } = placeByPage(x, y, { width, height, aspect });
-        return { x: fx * size.width, y: fy * size.height, fx, fy };
-      };
     }
 
     // The picture's bounds on the screen.
