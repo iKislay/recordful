@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.15.2 (2026-12-13)
+
+Clicks land where you clicked in Brave, and no false upload warnings. A patch: fixes only.
+
+### Fixes
+- **Clicks and cursor in Brave**: whole-screen and window recordings stored clicks too far right and down, so click effects and zooms missed. Brave makes up the screen numbers a page can read; clicks are now placed from the window bounds the browser gives the extension.
+- **Screen recordings labelled a window** are placed on the monitor when the picture has the monitor's shape.
+- **Upload recovery**: short, still or paused cloud recordings no longer raise "upload stalled" and save a recovery file. That now happens only when a part waiting to upload stops moving.
+
+Checked with real whole-screen recordings in Brave on a 125% display, maximized and floating: stored clicks match the screen within 0.3% of its size. Not checked: a window recording in Brave, and a signed-in cloud recording with a stalled upload (unit tests only).
+
 ## 4.15.1 (2026-12-07)
 
 Security fixes for AI agents, from an audit of the bridge. Works with every recordful-mcp; 2.3.1 tells the user to type the code.
