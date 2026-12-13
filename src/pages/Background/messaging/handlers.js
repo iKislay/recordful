@@ -91,6 +91,11 @@ import {
   diagEvent,
 } from "../../utils/diagnosticLog";
 import { supportContextQuery } from "../../utils/buildSupportContext";
+import {
+  pageFromWindow,
+  resolvePlacementSurface,
+  windowNumbersAddUp,
+} from "./windowPlace";
 
 const API_BASE = process.env.RECORDFUL_API_BASE_URL;
 const APP_BASE = process.env.RECORDFUL_APP_BASE;
@@ -2300,11 +2305,8 @@ export const setupHandlers = () => {
       height,
       screenX,
       screenY,
-      windowLeft,
-      windowTop,
-      outerWidth,
-      outerHeight,
     } = payload;
+    let { windowLeft, windowTop, outerWidth, outerHeight } = payload;
     const onPage = (x, y) => ({ x, y, fx: x / width, fy: y / height });
     if (region || isTab || !["monitor", "window"].includes(surface)) {
       return onPage;
@@ -2324,13 +2326,71 @@ export const setupHandlers = () => {
         ? await chrome.tabs.getZoom(sender.tab.id).catch(() => 1)
         : 1;
     // The page's top-left on the screen, from where the event was on both.
-    const pageLeft = screenX - anchorX * zoom;
-    const pageTop = screenY - anchorY * zoom;
+    let pageLeft = screenX - anchorX * zoom;
+    let pageTop = screenY - anchorY * zoom;
+    // Brave makes up every number above that a page can read; the browser's own
+    // bounds of the window are real there, so the page is placed from those.
+    const bounds = await chrome.windows
+      .get(sender.tab?.windowId ?? chrome.windows.WINDOW_ID_CURRENT)
+      .catch(() => null);
+    if (
+      bounds &&
+      !windowNumbersAddUp({
+        pageLeft,
+        pageTop,
+        windowLeft,
+        windowTop,
+        outerWidth,
+        outerHeight,
+        width,
+        height,
+        zoom,
+        realHeight: bounds.height,
+      })
+    ) {
+      ({
+        left: windowLeft,
+        top: windowTop,
+        width: outerWidth,
+        height: outerHeight,
+      } = bounds);
+      ({ pageLeft, pageTop } = pageFromWindow(bounds, { width, height, zoom }));
+    }
     const onScreen = (x, y) => [pageLeft + x * zoom, pageTop + y * zoom];
+
+    // The monitor the page's corner is on, fetched once however many questions
+    // need it. Null when the corner is on no known monitor. Looked up a little
+    // inside the page, as rounded bounds can put the corner a pixel outside.
+    let displays = null;
+    const monitorOf = async () => {
+      if (!displays) displays = await chrome.system.display.getInfo();
+      return (
+        displays.find(
+          ({ bounds: b }) =>
+            pageLeft + 8 >= b.left &&
+            pageLeft + 8 < b.left + b.width &&
+            pageTop + 8 >= b.top &&
+            pageTop + 8 < b.top + b.height,
+        )?.bounds ?? null
+      );
+    };
+
+    // A picture labelled a window but shaped like the monitor is the monitor.
+    let effectiveSurface = surface;
+    if (surface === "window") {
+      const { recordedStreamDimensions: frame } =
+        await chrome.storage.local.get("recordedStreamDimensions");
+      effectiveSurface = resolvePlacementSurface({
+        surface,
+        frame,
+        monitor: await monitorOf(),
+        window: { width: outerWidth, height: outerHeight },
+      });
+    }
 
     // The picture's bounds on the screen.
     let picture;
-    if (surface === "window") {
+    if (effectiveSurface === "window") {
       // A recorded window is what Windows shows of it: its bounds less the
       // resize border it draws invisibly at the sides and the bottom (none
       // on a maximized window or a Mac). The page spans the window, so the
@@ -2348,15 +2408,7 @@ export const setupHandlers = () => {
         height: outerHeight - border,
       };
     } else {
-      // The monitor the page's corner is on.
-      const displays = await chrome.system.display.getInfo();
-      picture = displays.find(
-        ({ bounds: b }) =>
-          pageLeft >= b.left &&
-          pageLeft < b.left + b.width &&
-          pageTop >= b.top &&
-          pageTop < b.top + b.height,
-      )?.bounds;
+      picture = await monitorOf();
       if (!picture) return null;
     }
     return (x, y) => {
