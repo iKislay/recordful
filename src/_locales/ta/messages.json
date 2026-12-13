@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ பதிவுகளைத் தொடங்க, இடைநிறுத்த, நிறுத்த முடியும்; அது திறக்கும் தாவல்களிலும் Recordful ஐகானால் நீங்கள் ஒப்படைக்கும் தாவலிலும் கிளிக் செய்து தட்டச்சு செய்ய முடியும். $APP$ இந்தக் குறியீட்டைக் காட்டினால் மட்டுமே அனுமதியுங்கள்:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ பதிவுகளைத் தொடங்க, இடைநிறுத்த, நிறுத்த முடியும்; அது திறக்கும் தாவல்களிலும் Recordful ஐகானால் நீங்கள் ஒப்படைக்கும் தாவலிலும் கிளிக் செய்து தட்டச்சு செய்ய முடியும். அனுமதிக்க, $APP$ காட்டும் குறியீட்டைத் தட்டச்சு செய்யுங்கள்:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "$APP$ இன் குறியீடு",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "இது சரியான குறியீடு அல்ல. உங்கள் AI ஆப் காட்டுவதைப் பார்த்து மீண்டும் முயலுங்கள்.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "அனுமதி",

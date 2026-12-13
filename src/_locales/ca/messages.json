@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ podrà iniciar, posar en pausa i aturar gravacions, i fer clic i escriure a les pestanyes que obri i a la pestanya que li donis amb la icona de Recordful. Permet-ho només si $APP$ et mostra aquest codi:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ podrà iniciar, posar en pausa i aturar gravacions, i fer clic i escriure a les pestanyes que obri i a la pestanya que li donis amb la icona de Recordful. Per permetre-ho, escriu el codi que et mostra $APP$:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "Codi de $APP$",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "Aquest no és el codi. Mira el que et mostra la teva app d'IA i torna-ho a provar.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "Permet",

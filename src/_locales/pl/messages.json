@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ będzie mogła rozpoczynać, wstrzymywać i zatrzymywać nagrania oraz klikać i pisać na kartach, które otworzy, i na karcie przekazanej jej ikoną Recordful. Zezwól tylko, jeśli $APP$ pokazuje ci ten kod:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ będzie mogła rozpoczynać, wstrzymywać i zatrzymywać nagrania oraz klikać i pisać na kartach, które otworzy, i na karcie przekazanej jej ikoną Recordful. Aby zezwolić, wpisz kod, który pokazuje $APP$:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "Kod z $APP$",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "To nie jest ten kod. Sprawdź, co pokazuje twoja aplikacja AI, i spróbuj ponownie.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "Zezwól",

@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ akan dapat memulai, menjeda, dan menghentikan rekaman, serta mengklik dan mengetik di tab yang dibukanya dan di tab yang Anda berikan dengan ikon Recordful. Izinkan hanya jika $APP$ menampilkan kode ini:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ akan dapat memulai, menjeda, dan menghentikan rekaman, serta mengklik dan mengetik di tab yang dibukanya dan di tab yang Anda berikan dengan ikon Recordful. Untuk mengizinkan, ketik kode yang ditampilkan $APP$:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "Kode dari $APP$",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "Itu bukan kodenya. Periksa kode yang ditampilkan aplikasi AI Anda, lalu coba lagi.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "Izinkan",

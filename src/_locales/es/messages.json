@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ podrá iniciar, pausar y detener grabaciones, y hacer clic y escribir en las pestañas que abra y en la pestaña que le des con el icono de Recordful. Permítelo solo si $APP$ te muestra este código:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ podrá iniciar, pausar y detener grabaciones, y hacer clic y escribir en las pestañas que abra y en la pestaña que le des con el icono de Recordful. Para permitirlo, escribe el código que te muestra $APP$:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "Código de $APP$",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "Ese no es el código. Mira el que te muestra tu app de IA y vuelve a intentarlo.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "Permitir",

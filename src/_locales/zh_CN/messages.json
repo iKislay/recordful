@@ -2016,15 +2016,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ 将能够开始、暂停和停止录制，并在它打开的标签页以及你用 Recordful 图标交给它的标签页中点击和输入。仅当 $APP$ 向你显示此代码时才允许：",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ 将能够开始、暂停和停止录制，并在它打开的标签页以及你用 Recordful 图标交给它的标签页中点击和输入。如要允许，请输入 $APP$ 显示的代码：",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "$APP$ 显示的代码",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "代码不对。请查看你的 AI 应用显示的代码后重试。",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "允许",

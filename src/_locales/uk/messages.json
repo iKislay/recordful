@@ -2015,15 +2015,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ зможе починати, призупиняти й зупиняти запис, а також натискати й вводити текст у вкладках, які відкриє, і у вкладці, яку ви передасте значком Recordful. Дозволяйте, лише якщо $APP$ показує вам цей код:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ зможе починати, призупиняти й зупиняти запис, а також натискати й вводити текст у вкладках, які відкриє, і у вкладці, яку ви передасте значком Recordful. Щоб дозволити, введіть код, який показує $APP$:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "Код з $APP$",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "Це не той код. Перевірте, що показує ваш ШІ-застосунок, і спробуйте ще раз.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "Дозволити",

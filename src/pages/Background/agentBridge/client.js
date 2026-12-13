@@ -178,16 +178,23 @@ export const createBridgeClient = ({ port: buildPort, buildToken, commands }) =>
 
   // ---- pairing -------------------------------------------------------------
 
+  // Wrong codes the pairing window takes before it counts as Deny.
+  const MAX_WRONG_CODES = 3;
+
   const closePairWindow = () => {
     if (pairWindowId !== null) chrome.windows.remove(pairWindowId).catch(() => {});
     pairWindowId = null;
   };
 
-  // Shows the approval window and resolves with the user's answer: true for
-  // Allow, false for Deny or closing the window.
+  // Shows the approval window and resolves with the user's answer: true once
+  // they type the code their AI app shows and Allow, false for Deny, closing
+  // the window or three wrong codes. The window never sees the code, so a
+  // program the user isn't talking to can't get an Allow by asking.
   const askUserToPair = async ({ app, code, serverId }) => {
+    const at = Date.now();
+    let wrong = 0;
     await chrome.storage.session.remove([PAIR_DECISION_KEY]).catch(() => {});
-    await setSession({ [PAIR_PENDING_KEY]: { app, code, serverId, at: Date.now() } });
+    await setSession({ [PAIR_PENDING_KEY]: { app, serverId, at, wrong } });
     return new Promise((resolve) => {
       const finish = (allow) => {
         chrome.storage.onChanged.removeListener(onChanged);
@@ -198,8 +205,13 @@ export const createBridgeClient = ({ port: buildPort, buildToken, commands }) =>
       };
       const onChanged = (changes, area) => {
         const decision = changes[PAIR_DECISION_KEY]?.newValue;
-        if (area !== "session" || !decision || decision.code !== code) return;
-        finish(decision.allow === true);
+        if (area !== "session" || !decision || decision.at !== at) return;
+        if (decision.allow !== true) return finish(false);
+        if (decision.typed === code) return finish(true);
+        wrong += 1;
+        if (wrong >= MAX_WRONG_CODES) return finish(false);
+        chrome.storage.session.remove([PAIR_DECISION_KEY]).catch(() => {});
+        setSession({ [PAIR_PENDING_KEY]: { app, serverId, at, wrong } });
       };
       const onRemoved = (windowId) => {
         if (windowId === pairWindowId) {

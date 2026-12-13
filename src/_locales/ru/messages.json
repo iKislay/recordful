@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ сможет начинать, приостанавливать и останавливать запись, а также нажимать и вводить текст во вкладках, которые откроет, и во вкладке, которую вы передадите значком Recordful. Разрешайте, только если $APP$ показывает вам этот код:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ сможет начинать, приостанавливать и останавливать запись, а также нажимать и вводить текст во вкладках, которые откроет, и во вкладке, которую вы передадите значком Recordful. Чтобы разрешить, введите код, который показывает $APP$:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "Код из $APP$",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "Это не тот код. Проверьте, что показывает ваше ИИ-приложение, и попробуйте ещё раз.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "Разрешить",

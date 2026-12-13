@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$이(가) 녹화를 시작, 일시 중지, 중지할 수 있고, 직접 연 탭과 Recordful 아이콘으로 넘겨준 탭에서 클릭하고 입력할 수 있습니다. $APP$이(가) 이 코드를 보여 줄 때만 허용하세요:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$이(가) 녹화를 시작, 일시 중지, 중지할 수 있고, 직접 연 탭과 Recordful 아이콘으로 넘겨준 탭에서 클릭하고 입력할 수 있습니다. 허용하려면 $APP$이(가) 보여 주는 코드를 입력하세요:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "$APP$의 코드",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "코드가 맞지 않습니다. AI 앱에 표시된 코드를 확인하고 다시 시도하세요.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "허용",

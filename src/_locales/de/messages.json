@@ -2017,15 +2017,29 @@
       }
     }
   },
-  "agentsPairBody": {
-    "message": "$APP$ kann Aufnahmen starten, pausieren und beenden sowie in Tabs, die sie öffnet, und in dem Tab, den du ihr mit dem Recordful-Symbol übergibst, klicken und tippen. Erlaube es nur, wenn $APP$ dir diesen Code zeigt:",
-    "description": "Explanation in the pairing window, followed by the code",
+  "agentsPairTypeBody": {
+    "message": "$APP$ kann Aufnahmen starten, pausieren und beenden sowie in Tabs, die sie öffnet, und in dem Tab, den du ihr mit dem Recordful-Symbol übergibst, klicken und tippen. Gib zum Erlauben den Code ein, den $APP$ dir zeigt:",
+    "description": "Explanation in the pairing window, followed by a field for the code the AI app shows",
     "placeholders": {
       "app": {
         "content": "$1",
         "example": "Claude Code"
       }
     }
+  },
+  "agentsPairCodeLabel": {
+    "message": "Code von $APP$",
+    "description": "Accessible label of the pairing code field",
+    "placeholders": {
+      "app": {
+        "content": "$1",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "agentsPairWrongCode": {
+    "message": "Das ist nicht der Code. Sieh nach, was deine KI-App zeigt, und versuche es erneut.",
+    "description": "Shown in the pairing window after a wrong code"
   },
   "agentsPairAllow": {
     "message": "Erlauben",
