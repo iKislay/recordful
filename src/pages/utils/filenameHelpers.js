@@ -38,8 +38,3 @@ export const getHostnameFromUrl = (url) => {
     return "";
   }
 };
-
-export const getTabRecordingBaseTitle = (title, url) => {
-  const candidate = title && title.trim().length > 0 ? title : getHostnameFromUrl(url);
-  return sanitizeFilenameBase(candidate);
-};

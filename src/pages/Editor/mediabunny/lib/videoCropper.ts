@@ -23,19 +23,6 @@ export interface CropOptions {
   verbose?: boolean;
 }
 
-export interface CropInfo {
-  originalWidth: number;
-  originalHeight: number;
-  croppedWidth: number;
-  croppedHeight: number;
-  cropRegion: {
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-  };
-}
-
 export class VideoCropper {
   async crop(sourceBlob: Blob, options: CropOptions): Promise<Blob> {
     const {

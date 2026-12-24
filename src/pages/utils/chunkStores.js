@@ -12,7 +12,6 @@ localforage.config({
 
 export const CHUNK_SLOT_A = "chunks";
 export const CHUNK_SLOT_B = "chunks_b";
-export const CHUNK_SLOTS = [CHUNK_SLOT_A, CHUNK_SLOT_B];
 const ACTIVE_SLOT_KEY = "activeChunkSlot";
 
 const instances = new Map();
@@ -28,11 +27,6 @@ export const instanceForSlot = (slot) => {
 // store every prior version wrote to.
 let activeSlot = CHUNK_SLOT_A;
 
-export const getActiveSlot = () => activeSlot;
-
-export const otherSlot = (slot = activeSlot) =>
-  slot === CHUNK_SLOT_A ? CHUNK_SLOT_B : CHUNK_SLOT_A;
-
 export const loadActiveSlot = async () => {
   try {
     const stored = await chrome.storage.local.get([ACTIVE_SLOT_KEY]);
@@ -40,15 +34,6 @@ export const loadActiveSlot = async () => {
     if (slot === CHUNK_SLOT_A || slot === CHUNK_SLOT_B) activeSlot = slot;
   } catch {}
   return activeSlot;
-};
-
-export const setActiveSlot = async (slot) => {
-  const next = slot === CHUNK_SLOT_B ? CHUNK_SLOT_B : CHUNK_SLOT_A;
-  activeSlot = next;
-  try {
-    await chrome.storage.local.set({ [ACTIVE_SLOT_KEY]: next });
-  } catch {}
-  return next;
 };
 
 // Every context runs its own copy of this module, so follow the pointer

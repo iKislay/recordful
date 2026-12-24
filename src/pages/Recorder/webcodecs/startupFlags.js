@@ -41,17 +41,9 @@ export const loadStartupFlags = () => {
 
 export const getStartupFlags = () => _flags;
 
-export const isStartupBufferEnabled = () => !_flags.startupBufferDisabled;
-
 export const isWarmAdoptEnabled = () => _flags.warmAdoptEnabled === true;
 
 export const isEncoderPrewarmEnabled = () => !_flags.encoderPrewarmDisabled;
-
-// Escape hatch for a test that cannot seed chrome.storage. The e2e specs do
-// seed storage directly, so nothing uses this today.
-export const __setStartupFlagsForTests = (next) => {
-  Object.assign(_flags, next);
-};
 
 try {
   if (typeof chrome !== "undefined" && chrome?.storage?.local) {

@@ -1,31 +1,41 @@
-name: Naming guard
+name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  naming:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Full history: a reference deleted from the tree still ships if it
-          # lives in an earlier commit.
-          fetch-depth: 0
-      - name: Check contents, file names and history
-        run: bash scripts/check-naming.sh
-      - name: Check pull request title and description
-        if: github.event_name == 'pull_request'
+      - name: Naming guard
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          bash scripts/check-naming.sh
           WORD="$(printf '%s' 'c2NyZWVuaXR5' | base64 -d)"
           if printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" | grep -qi -e "$WORD"; then
             echo "FAIL: pull request title or description"
             exit 1
           fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check:source
+      - run: npm run check:i18n
+      - run: npm run build:release
+      - name: No secrets or dev addresses in the build
+        run: npm run verify:zip

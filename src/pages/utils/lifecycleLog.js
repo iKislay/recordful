@@ -84,11 +84,6 @@ export const getLifecycleLog = async () => {
   }
 };
 
-/** Wait for any pending writes to flush. */
-export const flushLifecycleLog = async () => {
-  await _writeChain;
-};
-
 // Allow-list for diagnostic bundling. Lifecycle `data` can hold
 // arbitrary storage values (e.g. stringified error JSON), so a deny
 // list isn't safe: one callsite stuffing a URL into an unexpected key

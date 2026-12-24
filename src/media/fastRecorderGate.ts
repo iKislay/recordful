@@ -934,5 +934,3 @@ export const validateFastRecorderOutputBlob = async (
 
   return { ok, hardFail, reasons, details };
 };
-
-export const fastRecorderStorageKeys = STORAGE_KEYS;
