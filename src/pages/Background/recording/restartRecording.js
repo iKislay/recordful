@@ -215,6 +215,3 @@ export const handleRestart = async (message = {}, sender = null) => {
     return { ok: false, error: reason, stage };
   }
 };
-
-export const handleRestartRecordingTab = async (message, sender) =>
-  handleRestart(message, sender);

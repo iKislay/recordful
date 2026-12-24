@@ -210,12 +210,3 @@ export class VideoTrimmer {
 }
 
 export const videoTrimmer = new VideoTrimmer();
-
-export async function trimVideo(
-  blob: Blob,
-  startTime: number,
-  endTime: number,
-  options?: Omit<TrimOptions, "startTime" | "endTime">
-): Promise<Blob> {
-  return videoTrimmer.trim(blob, { startTime, endTime, ...options });
-}

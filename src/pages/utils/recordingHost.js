@@ -21,5 +21,3 @@ export const RECORDING_HOST = isOffscreenUrl
   : "tab";
 
 export const IS_OFFSCREEN_HOST = RECORDING_HOST === "offscreen";
-export const IS_IFRAME_HOST = RECORDING_HOST === "iframe";
-export const IS_TAB_HOST = RECORDING_HOST === "tab";

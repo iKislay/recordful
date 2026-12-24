@@ -100,15 +100,6 @@ export const listPendingMicRecovery = async () => {
 export const hasAwaitSceneMarkers = async () =>
   (await listPendingMicRecovery()).some((m) => m.awaitScene);
 
-export const readPendingMicRecovery = async () => {
-  try {
-    const all = await listPendingMicRecovery();
-    return all[0] || null;
-  } catch {
-    return null;
-  }
-};
-
 /**
  * Upload the mic chunks and point the scene at them. Idempotent.
  * `attached: false` still counts as ok: the debt is settled and the chunks can
