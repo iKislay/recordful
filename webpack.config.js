@@ -1,23 +1,11 @@
 const webpack = require("webpack");
 const path = require("path");
-const fileSystem = require("fs-extra");
 const env = require("./utils/env");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const TerserPlugin = require("terser-webpack-plugin");
 
 const isDev = env.NODE_ENV === "development";
-
-// RECORDFUL_BS_BUILD=1: slim build for BrowserStack inline-CRX size limit.
-// drops post-recording UI + WASM. recording + camera paths preserved.
-const isBsBuild = process.env.RECORDFUL_BS_BUILD === "1";
-const BS_DROPPED_ENTRIES = new Set([
-  "cloudrecorder",
-  "download",
-  "waveform",
-  "setup",
-  "playground",
-]);
 
 const ASSET_PATH = process.env.ASSET_PATH || "/";
 
@@ -167,15 +155,6 @@ const entryPoints = {
   ),
 };
 
-if (isBsBuild) {
-  for (const k of Object.keys(entryPoints)) {
-    if (BS_DROPPED_ENTRIES.has(k)) delete entryPoints[k];
-  }
-  console.log(
-    `[webpack] RECORDFUL_BS_BUILD: dropped entries [${[...BS_DROPPED_ENTRIES].join(",")}]`,
-  );
-}
-
 const htmlPlugins = Object.keys(entryPoints)
   .map((entryName) => {
     // Skip background script and worker bundles; they have no HTML page.
@@ -248,13 +227,6 @@ const fileExtensions = [
   "woff2",
 ];
 
-const secretsPath = path.join(__dirname, `secrets.${env.NODE_ENV}.js`);
-const alias = { "react-dom": "@hot-loader/react-dom" };
-
-if (fileSystem.existsSync(secretsPath)) {
-  alias["secrets"] = secretsPath;
-}
-
 const config = {
   mode: process.env.NODE_ENV || "production",
   performance: { hints: false },
@@ -316,9 +288,7 @@ const config = {
       },
       {
         test: /\.(js|jsx)$/,
-        use: isDev
-          ? [{ loader: "babel-loader" }]
-          : [{ loader: "source-map-loader" }, { loader: "babel-loader" }],
+        loader: "babel-loader",
         exclude: /node_modules/,
       },
     ],
@@ -414,12 +384,6 @@ const config = {
           from: "src/assets/",
           to: path.join(__dirname, "build/assets"),
           force: true,
-          filter: isBsBuild
-            ? (resourcePath) =>
-                !/vision_wasm.*\.wasm$/.test(resourcePath) &&
-                !/\/videos\//.test(resourcePath) &&
-                !/pin\.gif$/.test(resourcePath)
-            : undefined,
         },
         {
           from: "src/_locales/",
